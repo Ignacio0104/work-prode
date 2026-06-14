@@ -29,6 +29,7 @@ export interface Match {
     teamOneScore: number; // Official final goals for Team 1
     teamTwoScore: number; // Official final goals for Team 2
   };
+  localTimeDisplay?: string; // 👈 Added for rendering the stadium time
 }
 
 // 3. Bet Structure

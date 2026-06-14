@@ -54,14 +54,36 @@ export default function HomePage() {
     if (!user) return;
 
     const unsubMatches = onSnapshot(collection(db, "matches"), (snapshot) => {
-      const matchData = snapshot.docs.map(
-        (doc) =>
-          ({
-            id: doc.id,
-            ...doc.data(),
-          }) as Match, // 👈 The country is now part of this explicit data mapping payload
+      const matchData = snapshot.docs.map((doc) => {
+        const data = doc.data();
+
+        // 1. Get the match's city and find its stadium timezone
+        const cityKey = data.city || "";
+        const venueTimeZone =
+          WORLD_CUP_CITY_TIMEZONES[cityKey] || "America/New_York";
+
+        let localTimeDisplay = "";
+
+        if (data.date) {
+          // 2. Parse the absolute UTC string and shift it directly to the stadium's zone
+          localTimeDisplay = DateTime.fromISO(data.date)
+            .setZone(venueTimeZone)
+            .toFormat("yyyy-MM-dd HH:mm"); // 👈 Formats beautifully to "2026-06-11 13:00"
+        }
+
+        // 3. Return the full document data merged with our new localTimeDisplay string
+        return {
+          id: doc.id,
+          ...data,
+          localTimeDisplay,
+        } as Match;
+      });
+
+      // Sort matches by match number to keep them ordered chronologically
+      const sortedMatches = matchData.sort(
+        (a, b) => a.match_number - b.match_number,
       );
-      setMatches(matchData);
+      setMatches(sortedMatches);
     });
 
     const qRankings = query(collection(db, "users"), orderBy("points", "desc"));
@@ -107,18 +129,12 @@ export default function HomePage() {
     }
 
     // 1. Precise absolute global comparison (UTC Epoch Milliseconds)
-    const matchStartTime = (
+    const matchStartTime =
       DateTime.fromISO(targetMatch.date, {
         setZone: true,
-      }).toISO() || ""
-    ).slice(0, -5);
+      }).toISO() || "";
 
-    const venueTimeZone =
-      WORLD_CUP_CITY_TIMEZONES[targetMatch.city || "America/New_York"];
-
-    const currentTime = (
-      DateTime.now().setZone(venueTimeZone).toISO() || ""
-    ).slice(0, -10);
+    const currentTime = DateTime.now().toUTC().toISO() || "";
 
     if (currentTime > matchStartTime) {
       // 2. Format the deadline to the user's local device browser timezone
@@ -270,7 +286,7 @@ export default function HomePage() {
                       {match.teamOne} vs {match.teamTwo}
                     </div>
                     <div className="text-xs text-gray-400 mt-1">
-                      {new Date(match.date).toLocaleDateString()}{" "}
+                      {match.localTimeDisplay}
                       {isLocked && "• 🔒 Locked"}
                     </div>
                     {isLocked && match.result && (
