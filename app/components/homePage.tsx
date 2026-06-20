@@ -13,7 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { Bet, Match } from "../types";
 import { auth, db } from "../lib/firebase";
-import { WORLD_CUP_CITY_TIMEZONES } from "../utils/match";
+import { WORLD_CUP_CITY_TIMEZONES, calculateBetPoints } from "../utils/match";
 import { DateTime } from "luxon";
 
 export default function HomePage() {
@@ -274,6 +274,10 @@ export default function HomePage() {
               const hasBet = !!bets[match.id];
               const isLocked = match.hasResult;
               const isSavingThisMatch = submittingMatchId === match.id;
+              const pointsEarned =
+                isLocked && hasBet
+                  ? calculateBetPoints(bets[match.id], match)
+                  : null;
 
               return (
                 <div
@@ -293,6 +297,15 @@ export default function HomePage() {
                       <div className="text-[#00ffcc] text-sm mt-1.5">
                         Official Result: {match.result.teamOneScore} -{" "}
                         {match.result.teamTwoScore}
+                      </div>
+                    )}
+                    {isLocked && pointsEarned !== null && (
+                      <div
+                        className={`text-sm font-bold mt-1 ${
+                          pointsEarned > 0 ? "text-[#ffd700]" : "text-gray-500"
+                        }`}
+                      >
+                        +{pointsEarned} pts
                       </div>
                     )}
                   </div>
